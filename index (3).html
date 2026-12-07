@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Погода</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#141c26">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#141c26;--card:#1f2b39;--text:#eef2f6;--muted:#8a9bab;--accent:#5bc0eb;--best:#f2c14e;--line:#2d3d4e}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:16px/1.4 system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{flex:0 0 auto;display:flex;justify-content:space-between;align-items:flex-start;padding:14px 16px 6px;padding-top:max(14px,env(safe-area-inset-top));position:relative}
+#title{font-size:22px;font-weight:700}
+#dots{display:flex;gap:6px;margin-top:6px}
+#dots span{width:7px;height:7px;border-radius:50%;background:var(--line)}
+#dots span.on{background:var(--text)}
+#bMenu{background:none;border:0;color:var(--text);font-size:26px;line-height:1;padding:4px 10px}
+#menu{display:none;position:absolute;right:12px;top:52px;background:var(--card);border:1px solid var(--line);border-radius:12px;z-index:10;min-width:200px;overflow:hidden}
+#menu div{padding:14px 16px;border-top:1px solid var(--line)}
+#menu div:first-child{border-top:0}
+#pager{flex:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+#pager::-webkit-scrollbar{display:none}
+.page{flex:0 0 100%;width:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;padding:0 16px 40px}
+.hero{margin:8px 0 18px}
+.temp{font-size:88px;font-weight:300;line-height:1}
+.desc{font-size:20px;margin-top:4px}
+.sub{color:var(--muted);margin-top:4px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 8px;font-size:14px;font-weight:600;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.grid .card{margin:0}
+.big{font-size:26px;font-weight:600}
+.hours{display:flex;overflow-x:auto;gap:14px;padding-bottom:4px}
+.h{flex:0 0 auto;text-align:center;min-width:48px}
+.h .e{font-size:22px}
+.h .p{color:var(--accent);font-size:12px;min-height:16px}
+.day{display:flex;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.day:first-of-type{border-top:0}
+.day .n{flex:1.2}.day .e{flex:.6;font-size:20px}.day .t{flex:1.4;text-align:right;font-variant-numeric:tabular-nums}
+.bar{position:relative;height:10px;border-radius:5px;background:linear-gradient(90deg,#4caf50 0%,#cddc39 30%,#ffb300 55%,#f4511e 80%,#b71c1c 100%);margin:12px 0 6px}
+.bar i{position:absolute;top:-4px;width:6px;height:18px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px #141c26;transform:translateX(-3px)}
+.scale{display:flex;justify-content:space-between;color:var(--muted);font-size:11px}
+.verdict{font-size:18px;font-weight:600;margin-top:6px}
+.wt{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--muted);font-size:14px}
+.wt input{width:70px;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:16px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-weight:400;color:var(--muted);text-align:right;font-size:13px;padding:4px 0}
+th:first-child,td:first-child{text-align:left}
+td{padding:6px 0;text-align:right;border-top:1px solid var(--line)}
+tr.cons td{color:var(--accent);font-weight:600}
+tr.best td:first-child{color:var(--best);font-weight:600}
+details summary{font-weight:600;padding:4px 0}
+.small{color:var(--muted);font-size:13px}
+.sep{height:10px}
+.wh{display:flex;justify-content:space-between;align-items:center}
+.wh h3{margin:0}
+.tg{background:var(--bg);border:1px solid var(--line);color:var(--muted);border-radius:10px;padding:4px 10px;font-size:13px}
+.panel{max-height:0;overflow:hidden;transition:max-height .25s ease}
+.panel.open{max-height:1000px}
+.adv div{padding:5px 0}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal .wd{color:var(--muted);font-size:12px;padding-bottom:2px}
+.cd{border-radius:8px;padding:4px 0;min-height:76px;background:var(--bg);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:1px}
+.cd b{font-size:12px;font-weight:600}
+.cd .ce{font-size:16px}
+.cd .lo{color:var(--muted)}
+.cd.past{opacity:.5}.cd.none{opacity:.3}.cd.e{background:none}
+.cd.now{outline:2px solid var(--accent)}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);padding:10px 16px;border-radius:12px;display:none;z-index:30;max-width:90%;text-align:center}
+#modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;align-items:flex-start;justify-content:center;padding:max(60px,env(safe-area-inset-top)) 16px 16px}
+#modal .box{background:var(--card);border-radius:16px;padding:16px;width:100%;max-width:480px}
+#modal .row{display:flex;gap:8px}
+#modal input{flex:1;min-width:0;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:16px}
+#modal button{padding:12px 16px;border:0;border-radius:10px;background:var(--accent);color:#0b1a24;font-weight:700;font-size:16px}
+#modal button.x{background:none;color:var(--muted);font-weight:400;width:100%;margin-top:8px}
+#res div{padding:12px 4px;border-top:1px solid var(--line)}
+#res{margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+  <div><div id="title">…</div><div id="dots"></div></div>
+  <button id="bMenu">⋮</button>
+  <div id="menu">
+    <div id="mAdd">Добавить город</div>
+    <div id="mGeo">Определить моё место</div>
+    <div id="mDel">Удалить этот город</div>
+    <div id="mRef">Обновить</div>
+  </div>
+</header>
+<div id="pager"></div>
+<div id="toast"></div>
+
+<div id="modal"><div class="box">
+  <div class="row"><input id="q" placeholder="Название города" enterkeyhint="search"><button id="go">Найти</button></div>
+  <div id="res"></div>
+  <button class="x" id="close">Закрыть</button>
+</div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const getJSON=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()};
+const median=a=>{a=a.filter(x=>x!=null).sort((x,y)=>x-y);if(!a.length)return null;const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
+const r0=v=>v==null?'—':Math.round(v)+'°';
+const r1=v=>v==null?'—':(Math.round(v*10)/10).toString().replace('.',',');
+const store={get:(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+const WMO={0:['Ясно','☀️','🌙'],1:['Почти ясно','🌤️','🌙'],2:['Переменная облачность','⛅','☁️'],3:['Пасмурно','☁️','☁️'],45:['Туман','🌫️','🌫️'],48:['Изморозь','🌫️','🌫️'],51:['Морось','🌦️','🌧️'],53:['Морось','🌦️','🌧️'],55:['Сильная морось','🌧️','🌧️'],56:['Ледяная морось','🌧️','🌧️'],57:['Ледяная морось','🌧️','🌧️'],61:['Небольшой дождь','🌦️','🌧️'],63:['Дождь','🌧️','🌧️'],65:['Сильный дождь','🌧️','🌧️'],66:['Ледяной дождь','🌧️','🌧️'],67:['Ледяной дождь','🌧️','🌧️'],71:['Небольшой снег','🌨️','🌨️'],73:['Снег','🌨️','🌨️'],75:['Сильный снег','❄️','❄️'],77:['Снежная крупа','🌨️','🌨️'],80:['Ливень','🌦️','🌧️'],81:['Ливень','🌧️','🌧️'],82:['Сильный ливень','⛈️','⛈️'],85:['Снегопад','🌨️','🌨️'],86:['Сильный снегопад','❄️','❄️'],95:['Гроза','⛈️','⛈️'],96:['Гроза с градом','⛈️','⛈️'],99:['Гроза с градом','⛈️','⛈️']};
+const wmo=(c,day=1)=>{const w=WMO[c]||['—','❔','❔'];return{t:w[0],e:day?w[1]:w[2]}};
+const DIRS=['С','СВ','В','ЮВ','Ю','ЮЗ','З','СЗ'];
+const dirName=d=>DIRS[Math.round(d/45)%8];
+
+/* ветер vs человек: порог «сдувает» для 70 кг ≈ 22 м/с (порыв), масштаб ~ sqrt(масса/70). Приблизительно. */
+function windInfo(speed,gust,kg){
+  const v=Math.max(speed,gust||0),vtip=22*Math.sqrt(kg/70),ratio=v/vtip;
+  const force=0.5*1.25*0.7*v*v/9.81;
+  let text,emoji;
+  if(ratio<0.25){text='Почти не чувствуется';emoji='🙂'}
+  else if(ratio<0.45){text='Заметный ветер, идти легко';emoji='🍃'}
+  else if(ratio<0.65){text='Идти тяжело, ветер толкает';emoji='💨'}
+  else if(ratio<0.85){text='Шатает, трудно держать равновесие';emoji='⚠️'}
+  else if(ratio<1){text='На грани: может сбить с ног';emoji='🚫'}
+  else{text='Сдувает с ног — лучше не выходить';emoji='🌪️'}
+  return{ratio,force,text,emoji,vtip};
+}
+function uvInfo(u){
+  if(u==null)return['—',''];
+  if(u<3)return['Низкий','Защита не нужна'];
+  if(u<6)return['Умеренный','Очки; крем при долгом пребывании'];
+  if(u<8)return['Высокий','Крем SPF 30+, в полдень лучше в тени'];
+  if(u<11)return['Очень высокий','Крем SPF 50, головной убор, тень'];
+  return['Экстремальный','Не находиться на солнце'];
+}
+
+/* ---------- страницы ---------- */
+const pages=[];let active=0;
+
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
+function mkPage(o,front){
+  const el=document.createElement('div');el.className='page';
+  el.innerHTML='<div class="small" style="padding:20px 0">Загружаю…</div>';
+  const p={geo:false,lat:null,lon:null,name:null,failed:false,...o,el,data:null,cmpHtml:null,cmpDone:false};
+  if(front){$('pager').insertBefore(el,$('pager').firstChild);pages.unshift(p);active++}
+  else{$('pager').appendChild(el);pages.push(p)}
+  drawDots();return p;
+}
+function removePage(p){
+  const i=pages.indexOf(p);if(i<0)return;
+  p.el.remove();pages.splice(i,1);
+  if(i<active)active--;else active=Math.max(0,Math.min(active,pages.length-1));
+  setHeader();
+  requestAnimationFrame(()=>{$('pager').scrollLeft=active*$('pager').clientWidth});
+}
+function drawDots(){$('dots').innerHTML=pages.map((_,i)=>`<span class="${i===active?'on':''}"></span>`).join('')}
+function setHeader(){const p=pages[active];$('title').textContent=p?((p.geo?'➤ ':'')+(p.name||'…')):'…';drawDots()}
+function saveCities(){store.set('wcities',pages.filter(p=>!p.geo).map(p=>({lat:p.lat,lon:p.lon,name:p.name})))}
+
+async function fetchMain(lat,lon){
+  const now=new Date(),day=now.getDate(),dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+  const past=day-1,fc=Math.min(16,Math.max(5,dim-day+1));
+  return getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`+
+  `&current=temperature_2m,apparent_temperature,relative_humidity_2m,pressure_msl,wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code,is_day`+
+  `&hourly=temperature_2m,weather_code,precipitation_probability,precipitation,uv_index,is_day,pressure_msl`+
+  `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max`+
+  `&wind_speed_unit=ms&timezone=auto&past_days=${past}&forecast_days=${fc}`);
+}
+async function revName(lat,lon){
+  try{const r=await getJSON(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=ru`);return r.city||r.locality||r.principalSubdivision||'Моё место'}catch(e){return 'Моё место'}
+}
+function gps(){
+  return new Promise((ok,no)=>{
+    if(!navigator.geolocation)return no();
+    navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lon:p.coords.longitude}),no,{timeout:8000,maximumAge:600000});
+  });
+}
+async function locate(){
+  const old=store.get('wgeo',null);
+  try{const g=await gps();
+    const near=old&&Math.abs(old.lat-g.lat)<0.05&&Math.abs(old.lon-g.lon)<0.05;
+    const name=near?old.name:await revName(g.lat,g.lon);
+    const res={lat:g.lat,lon:g.lon,name};store.set('wgeo',res);return res}catch(e){}
+  if(old)return old;
+  throw new Error('nogeo');
+}
+
+async function loadPage(p){
+  try{
+    if(p.geo&&p.lat==null){
+      try{Object.assign(p,await locate())}
+      catch(e){
+        p.failed=true;
+        if(pages.length>1){removePage(p);toast('Не удалось определить место. Разрешите геолокацию и отключите VPN.');return}
+        p.el.innerHTML='<div class="small" style="padding:20px 0">Не удалось определить место. Разрешите приложению геолокацию (и отключите VPN) или добавьте город: меню ⋮ → Добавить город.</div>';
+        return;
+      }
+    }
+    const d=await fetchMain(p.lat,p.lon);
+    p.data=d;p.cmpDone=false;p.cmpHtml=null;
+    render(p);setHeader();
+    if(pages[active]===p)runCompare(p);
+  }catch(e){
+    p.el.innerHTML='<div class="small" style="padding:20px 0">Не удалось загрузить. Проверьте интернет: меню ⋮ → Обновить.</div>';
+  }
+}
+
+const SN=[71,73,75,77,85,86],RN=[51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99];
+function advice(d,idx){
+  const c=d.current,h=d.hourly,end=Math.min(idx+12,h.time.length);
+  let pmax=0,snow=false,rain=false;
+  for(let i=idx;i<end;i++){
+    pmax=Math.max(pmax,h.precipitation_probability[i]||0);
+    if(SN.includes(h.weather_code[i]))snow=true;
+    if(RN.includes(h.weather_code[i]))rain=true;
+  }
+  if(!snow&&!rain&&pmax>=35){if(c.temperature_2m<=0)snow=true;else rain=true}
+  const L=[];
+  if(pmax<15)L.push('☂️ Зонт не нужен: осадков не ждём.');
+  else if(snow&&!rain){
+    if(pmax<35)L.push('❄️ Снег маловероятен, можно обойтись без капюшона.');
+    else if(pmax<65)L.push(`❄️ Может пойти снег (${pmax}%): капюшон или шапка не помешают.`);
+    else L.push(`❄️ Будет снег (${pmax}%): капюшон или шапка, обувь, которая не промокает.`);
+  }else{
+    const k=snow?'мокрый снег':'дождь';
+    if(pmax<35)L.push('☂️ Скорее всего сухо, зонт можно оставить дома.');
+    else if(pmax<50)L.push(`☂️ Наверное, надо взять зонт, а вроде и нет… (${k}, ${pmax}%)`);
+    else if(pmax<65)L.push(`☂️ Можно брать зонт, а можно и нет — тут 50/50 (${k}, ${pmax}%).`);
+    else if(pmax<85)L.push(`☂️ Лучше взять зонт: ${k} вероятен (${pmax}%).`);
+    else L.push(`☔ Возьми зонт! Скорее всего ${k} (${pmax}%).`);
+  }
+  const f=c.apparent_temperature;
+  if(f>=27)L.push('🥵 Жарко: лёгкая одежда, головной убор, вода с собой.');
+  else if(f>=20)L.push('😎 Тепло: хватит футболки.');
+  else if(f>=14)L.push('🙂 Комфортно: футболка и тонкая кофта на вечер.');
+  else if(f>=8)L.push('🧥 Прохладно: кофта или лёгкая куртка.');
+  else if(f>=2)L.push('🧥 Холодно: куртка, можно надеть лёгкую шапку.');
+  else if(f>=-4)L.push('🧣 Около нуля: куртка, лёгкая шапка, перчатки.');
+  else if(f>=-12)L.push('🥶 Мороз: лучше кофта под куртку, шапка, перчатки и вторые носки.');
+  else if(f>=-22)L.push('🥶 Сильный мороз: тёплая куртка, шарф, тёплая обувь, вторые носки.');
+  else L.push('🧊 Очень сильный мороз: закрыть лицо и руки, долго на улице не задерживаться.');
+  if(c.wind_speed_10m>=9&&f<12)L.push('💨 Ветер продувает: застегнитесь, поднимите воротник или наденьте шарф.');
+  return L.map(x=>`<div>${x}</div>`).join('');
+}
+
+function pressureInfo(h,idx){
+  const at=i=>h.pressure_msl[i]==null?null:h.pressure_msl[i]*0.750062;
+  const now=at(idx),fut=idx+6<h.time.length?at(idx+6):null;
+  let level='Обычное',lv='Ничего особенного.';
+  if(now<745){level='Низкое';lv='Обычно облачно, ветрено, возможны осадки.'}
+  else if(now>768){level='Высокое';lv='Обычно ясно и спокойно, осадков мало.'}
+  let tr='',ar='→';
+  if(fut!=null){
+    const dp=fut-now;
+    if(dp<=-3){ar='↓↓';tr='Быстро падает: погода скоро испортится. Метеозависимым может быть тяжело.'}
+    else if(dp<=-1){ar='↓';tr='Падает: возможно ухудшение погоды.'}
+    else if(dp>=3){ar='↑↑';tr='Быстро растёт: погода меняется, метеозависимым возможна слабость.'}
+    else if(dp>=1){ar='↑';tr='Растёт: обычно проясняется.'}
+    else tr='Почти не меняется: погода стабильная.';
+  }
+  return{mm:Math.round(now),level,lv,ar,tr};
+}
+
+function calendar(d,today){
+  const dy=d.daily,ym=today.slice(0,7),[Y,M]=ym.split('-').map(Number);
+  const dim=new Date(Y,M,0).getDate(),first=(new Date(Y,M-1,1).getDay()+6)%7;
+  const map={};dy.time.forEach((t,i)=>{if(t.startsWith(ym))map[+t.slice(8)]=i});
+  let cells=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>`<div class="wd">${x}</div>`).join('');
+  for(let i=0;i<first;i++)cells+='<div class="cd e"></div>';
+  for(let n=1;n<=dim;n++){
+    const dd=`${ym}-${String(n).padStart(2,'0')}`,i=map[n];
+    const cls='cd'+(dd===today?' now':'')+(dd<today?' past':'');
+    cells+=i==null?`<div class="${cls} none"><b>${n}</b><span>·</span></div>`
+      :`<div class="${cls}"><b>${n}</b><span class="ce">${wmo(dy.weather_code[i]).e}</span><span>${r0(dy.temperature_2m_max[i])}</span><span class="lo">${r0(dy.temperature_2m_min[i])}</span></div>`;
+  }
+  const title=new Date(Y,M-1,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
+  return`<div class="card"><div class="wh"><h3>${title}</h3><button class="tg" data-k="c">${arrow('c')}</button></div><div class="panel ${open.c?'open':''}" data-k="c"><div class="cal" style="margin-top:8px">${cells}</div><div class="small" style="margin-top:8px">Макс. и мин. за день. Прошедшие дни бледные. Прогноз есть максимум на 16 дней вперёд, дальше — «·»; дальние дни менее точны.</div></div></div>`;
+}
+
+const open={w:false,p:false,c:false};const LBL={w:'⚖️ Вес',p:'ⓘ Пояснение',c:'Показать'};
+const arrow=k=>LBL[k]+(open[k]?' ▴':' ▾');
+function render(p){
+  const d=p.data,c=d.current,h=d.hourly,dy=d.daily;
+  const kg=parseFloat(localStorage.getItem('wkg'))||70;
+  const today=c.time.slice(0,10);
+  const ti=Math.max(0,dy.time.indexOf(today));
+  const idx=Math.max(0,h.time.findIndex(t=>t.slice(0,13)===c.time.slice(0,13)));
+  const w=wmo(c.weather_code,c.is_day);
+  const uv=h.uv_index[idx];
+  const [uvT,uvAdv]=uvInfo(uv);
+  const wi=windInfo(c.wind_speed_10m,c.wind_gusts_10m,kg);
+  const pr=pressureInfo(h,idx);
+  const pos=Math.min(wi.ratio/1.1,1)*100;
+  const sr=dy.sunrise[ti].slice(11),ss=dy.sunset[ti].slice(11);
+  let hours='';
+  for(let i=idx;i<Math.min(idx+25,h.time.length);i++){
+    const hw=wmo(h.weather_code[i],h.is_day[i]);
+    hours+=`<div class="h"><div>${i===idx?'Сейчас':h.time[i].slice(11,16)}</div><div class="e">${hw.e}</div><div>${r0(h.temperature_2m[i])}</div><div class="p">${h.precipitation_probability[i]>=10?h.precipitation_probability[i]+'%':''}</div></div>`;
+  }
+  let days='';
+  for(let i=ti;i<Math.min(ti+5,dy.time.length);i++){
+    const dn=i===ti?'Сегодня':i===ti+1?'Завтра':new Date(dy.time[i]+'T12:00').toLocaleDateString('ru-RU',{weekday:'long'});
+    const pp=dy.precipitation_probability_max[i];
+    days+=`<div class="day"><div class="n">${dn}</div><div class="e">${wmo(dy.weather_code[i]).e}</div><div class="n small">${pp>=10?'💧'+pp+'%':''}</div><div class="t">${r0(dy.temperature_2m_min[i])} / <b>${r0(dy.temperature_2m_max[i])}</b></div></div>`;
+  }
+  p.el.innerHTML=`
+  <div class="hero"><div class="temp">${r0(c.temperature_2m)}</div>
+    <div class="desc">${w.e} ${w.t}</div>
+    <div class="sub">Ощущается как ${r0(c.apparent_temperature)} · сегодня ${r0(dy.temperature_2m_min[ti])} / ${r0(dy.temperature_2m_max[ti])}</div></div>
+  <div class="card adv">${advice(d,idx)}</div>
+  <div class="card"><h3>Ближайшие 24 часа</h3><div class="hours">${hours}</div></div>
+  <div class="card"><div class="wh"><h3>Ветер</h3><button class="tg" data-k="w">${arrow('w')}</button></div>
+    <div class="panel ${open.w?'open':''}" data-k="w"><div class="wt">Ваш вес, кг: <input class="kg" type="number" inputmode="numeric" value="${kg}" min="20" max="200"></div></div>
+    <div class="big">${r1(c.wind_speed_10m)} м/с <span class="small">порывы до ${r1(c.wind_gusts_10m)} · с ${dirName(c.wind_direction_10m)}</span></div>
+    <div class="bar"><i style="left:${pos}%"></i></div>
+    <div class="scale"><span>штиль</span><span>идти тяжело</span><span>сдувает</span></div>
+    <div class="verdict">${wi.emoji} ${wi.text}</div>
+    <div class="small">Давит на человека ≈ ${Math.round(wi.force)} кгс. «Сдувает» при порывах от ≈ ${Math.round(wi.vtip)} м/с (для ${kg} кг).</div></div>
+  <div class="grid">
+    <div class="card"><h3>УФ-индекс</h3><div class="big">${uv==null?'—':Math.round(uv*10)/10}</div><div>${uvT}</div><div class="small">${uvAdv}</div></div>
+    <div class="card"><h3>Влажность</h3><div class="big">${Math.round(c.relative_humidity_2m)}%</div></div>
+    <div class="card" style="grid-column:1/-1"><div class="wh"><h3>Давление</h3><button class="tg" data-k="p">${arrow('p')}</button></div><div class="big">${pr.mm} мм рт. ст. ${pr.ar}</div><div>${pr.level}</div><div class="panel ${open.p?'open':''}" data-k="p"><div style="padding-top:6px">${pr.lv}</div><div>${pr.tr}</div><div class="small">Важно не само число, а то, как оно меняется: резкий скачок вверх или вниз означает смену погоды.</div></div></div>
+    <div class="card"><h3>Осадки сегодня</h3><div class="big">${dy.precipitation_probability_max[ti]??0}%</div><div class="small">вероятность</div></div>
+    <div class="card"><h3>Восход / закат</h3><div class="big">${sr}</div><div class="big">${ss}</div></div>
+  </div>
+  <div class="card"><h3>Прогноз на 5 дней</h3>${days}</div>
+  ${calendar(d,today)}
+  <div class="card"><details><summary>Сравнение источников</summary><div class="cmpBody small">${p.cmpHtml||'Загружаю…'}</div></details></div>
+  <p class="small">Данные: Open-Meteo, MET Norway. Оценка по ветру приблизительная.</p>`;
+  p.el.querySelectorAll('.tg').forEach(btn=>btn.onclick=()=>{
+    const k=btn.dataset.k;open[k]=!open[k];
+    pages.forEach(x=>{
+      x.el.querySelectorAll('.panel[data-k="'+k+'"]').forEach(pn=>pn.classList.toggle('open',open[k]));
+      x.el.querySelectorAll('.tg[data-k="'+k+'"]').forEach(bb=>bb.textContent=arrow(k));
+    });
+  });
+  p.el.querySelector('.kg').onchange=e=>{
+    const v=parseFloat(e.target.value);
+    if(v>=20&&v<=200){localStorage.setItem('wkg',v);pages.forEach(x=>{if(x.data)render(x)})}
+  };
+}
+
+/* ---------- сравнение источников ---------- */
+const MODELS={ecmwf_ifs025:'ECMWF',gfs_seamless:'GFS',icon_seamless:'ICON',gem_seamless:'GEM',meteofrance_seamless:'Météo-Fr.'};
+async function runCompare(p){
+  if(p.cmpDone||!p.data)return;
+  p.cmpDone=true;
+  const put=html=>{p.cmpHtml=html;const el=p.el.querySelector('.cmpBody');if(el)el.innerHTML=html};
+  try{
+    const keys=Object.keys(MODELS).join(',');
+    const d=await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&daily=temperature_2m_max,temperature_2m_min&models=${keys}&forecast_days=3&timezone=auto`);
+    const dates=d.daily.time,src={};
+    for(const k in MODELS){const mx=d.daily['temperature_2m_max_'+k],mn=d.daily['temperature_2m_min_'+k];if(mx)src[MODELS[k]]=dates.map((_,i)=>({max:mx[i],min:mn[i]}))}
+    try{
+      const m=await getJSON(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${(+p.lat).toFixed(3)}&lon=${(+p.lon).toFixed(3)}`);
+      const by={};
+      for(const t of m.properties.timeseries){const day=new Date(t.time).toLocaleDateString('sv-SE',{timeZone:p.data.timezone});(by[day]=by[day]||[]).push(t.data.instant.details.air_temperature)}
+      src['MET Norway']=dates.map(x=>by[x]?{max:Math.max(...by[x]),min:Math.min(...by[x])}:{max:null,min:null});
+    }catch(e){}
+    const names=Object.keys(src),total={};names.forEach(n=>total[n]=0);
+    let html='';
+    dates.forEach((date,i)=>{
+      const cons={max:median(names.map(n=>src[n][i].max)),min:median(names.map(n=>src[n][i].min))};
+      const dv=names.map(n=>{const s=src[n][i];return(s.max!=null&&s.min!=null)?Math.abs(s.max-cons.max)+Math.abs(s.min-cons.min):null});
+      const best=dv.indexOf(Math.min(...dv.filter(x=>x!=null)));
+      names.forEach((n,j)=>{if(dv[j]!=null)total[n]+=dv[j]});
+      const lab=i===0?'Сегодня':i===1?'Завтра':new Date(date+'T12:00').toLocaleDateString('ru-RU',{weekday:'long'});
+      html+=`<table><tr><th>${lab}</th><th>Макс</th><th>Мин</th></tr><tr class="cons"><td>Консенсус</td><td>${r1(cons.max)}°</td><td>${r1(cons.min)}°</td></tr>`;
+      names.forEach((n,j)=>{const s=src[n][i];html+=`<tr class="${j===best?'best':''}"><td>${n}${j===best?' ★':''}</td><td>${r1(s.max)}°</td><td>${r1(s.min)}°</td></tr>`});
+      html+='</table><div class="sep"></div>';
+    });
+    const rk=names.slice().sort((a,b)=>total[a]-total[b]);
+    put(`<div style="color:var(--text);margin:6px 0">Ближе всего к консенсусу: <b>${rk[0]}</b></div>${html}<div class="small">Консенсус — медиана источников. Это не доказывает точность; реальную точность покажет сравнение с фактом.</div>`);
+    try{const log=store.get('wlog',[]);log.push({ts:Date.now(),lat:p.lat,lon:p.lon,dates,src});while(log.length>60)log.shift();store.set('wlog',log)}catch(e){}
+  }catch(e){put('Не удалось загрузить сравнение.')}
+}
+
+/* ---------- переключение свайпом ---------- */
+let st=null;
+$('pager').addEventListener('scroll',()=>{
+  clearTimeout(st);
+  st=setTimeout(()=>{
+    const i=Math.round($('pager').scrollLeft/$('pager').clientWidth);
+    if(i!==active&&pages[i]){active=i;setHeader();runCompare(pages[i])}
+  },80);
+});
+function goTo(i){$('pager').scrollTo({left:i*$('pager').clientWidth,behavior:'smooth'})}
+
+/* ---------- меню и добавление города ---------- */
+const menu=$('menu');
+$('bMenu').onclick=e=>{e.stopPropagation();const p=pages[active];$('mDel').style.display=p&&!p.geo?'block':'none';$('mGeo').style.display=pages.some(x=>x.geo)?'none':'block';menu.style.display=menu.style.display==='block'?'none':'block'};
+document.addEventListener('click',()=>menu.style.display='none');
+$('mAdd').onclick=()=>{$('modal').style.display='flex';$('res').innerHTML='';$('q').value='';setTimeout(()=>$('q').focus(),50)};
+$('close').onclick=()=>$('modal').style.display='none';
+$('mRef').onclick=()=>{const p=pages[active];if(!p)return;if(p.geo){p.lat=null}p.el.innerHTML='<div class="small" style="padding:20px 0">Загружаю…</div>';loadPage(p)};
+$('mDel').onclick=()=>{const p=pages[active];if(p&&!p.geo){removePage(p);saveCities()}};
+$('mGeo').onclick=()=>{
+  const p=mkPage({geo:true},true);
+  $('pager').scrollLeft+=$('pager').clientWidth;
+  loadPage(p).then(()=>{if(pages.includes(p))goTo(0)});
+};
+async function search(){
+  const q=$('q').value.trim();if(!q)return;
+  $('res').innerHTML='<div class="small">Ищу…</div>';
+  try{
+    const g=await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=ru`);
+    if(!g.results||!g.results.length){$('res').innerHTML='<div class="small">Город не найден.</div>';return}
+    $('res').innerHTML='';
+    g.results.forEach(r=>{
+      const d=document.createElement('div');
+      d.innerHTML=`<b>${r.name}</b> <span class="small">${[r.admin1,r.country].filter(Boolean).join(', ')}</span>`;
+      d.onclick=()=>addCity(r.latitude,r.longitude,r.name);
+      $('res').appendChild(d);
+    });
+  }catch(e){$('res').innerHTML='<div class="small">Ошибка поиска. Проверьте интернет.</div>'}
+}
+function addCity(lat,lon,name){
+  $('modal').style.display='none';
+  const dup=pages.findIndex(p=>p.lat!=null&&Math.abs(p.lat-lat)<0.1&&Math.abs(p.lon-lon)<0.1);
+  if(dup>=0){goTo(dup);return}
+  pages.filter(p=>p.geo&&p.failed).forEach(removePage);
+  const p=mkPage({lat,lon,name});saveCities();loadPage(p);
+  setTimeout(()=>goTo(pages.length-1),50);
+}
+$('go').onclick=search;
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
+
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+/* ---------- старт ---------- */
+(function(){
+  const g=mkPage({geo:true});
+  store.get('wcities',[]).forEach(c=>mkPage(c));
+  setHeader();
+  pages.forEach(loadPage);
+})();
+</script>
+</body>
+</html>
